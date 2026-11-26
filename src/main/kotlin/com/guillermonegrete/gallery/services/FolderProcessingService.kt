@@ -38,6 +38,7 @@ class FolderProcessingService(
         for(folder in folders) {
             var mediaFolder = service.getMediaFolder(folder)
             createThumbnailFolder(folder)
+            var addedCount = 0
 
             if (mediaFolder == null) {
                 mediaFolder = MediaFolder(folder)
@@ -62,8 +63,6 @@ class FolderProcessingService(
 
                 val filenames = folderRepository.getImageNames("$basePath/$folder")
 
-                var currentFilesChanged = false
-
                 for(filename in filenames){
                     if(databaseFileNames.contains(filename)) continue
 
@@ -72,16 +71,17 @@ class FolderProcessingService(
                     try {
                         fileEntityRepo.save(imageFile)
                         filesChanged = true
-                        currentFilesChanged = true
+                        addedCount++
                     } catch (e: DataIntegrityViolationException){
                         println("Duplicate file in database $filename. Message: ${e.message}")
                     }
                 }
                 // If file count changed
                 if (databaseFileNames.size != filenames.size) foldersChanged = true
-                if (currentFilesChanged) redisTemplate.opsForValue().increment("cache:version:files:folder:${mediaFolder.id}")
+                if (addedCount > 0) redisTemplate.opsForValue().increment("cache:version:files:folder:${mediaFolder.id}")
             }
             println("Processed $folder...")
+            if (addedCount > 0) println("Added $addedCount ${if (addedCount == 1) "file" else "files"}, total: ${mediaFolder.files.size + addedCount}")
         }
         if (foldersChanged) redisTemplate.opsForValue().increment("cache:version:folders")
         if (filesChanged) redisTemplate.opsForValue().increment("cache:version:files")
