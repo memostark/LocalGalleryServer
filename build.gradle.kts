@@ -82,3 +82,11 @@ flyway {
 	// IMPORT: You must set this environment variable before using flyway commands
 	placeholders = mutableMapOf<Any, Any>("base_path" to System.getenv("BASE_PATH"))
 }
+
+tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
+	jvmArgs(
+		"-Dfile.encoding=UTF-8",
+		"-Dstdout.encoding=UTF-8",
+		"-Dstderr.encoding=UTF-8"
+	)
+}
