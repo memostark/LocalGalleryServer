@@ -3,10 +3,9 @@ package com.guillermonegrete.gallery.services
 import com.guillermonegrete.gallery.FileProvider
 import com.guillermonegrete.gallery.FoldersRepository
 import com.guillermonegrete.gallery.data.MediaFolder
-import com.guillermonegrete.gallery.repository.MediaFileRepository
 import com.guillermonegrete.gallery.repository.MediaFolderRepository
 import com.guillermonegrete.gallery.thumbnails.THUMBNAILS_FOLDER
-import org.springframework.dao.DataIntegrityViolationException
+import org.hibernate.Hibernate
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -17,26 +16,26 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class FolderProcessingService(
     private val folderRepository: FoldersRepository,
-    private val fileEntityRepo: MediaFileRepository,
     private val folderEntityRepo: MediaFolderRepository,
     private val fileProvider: FileProvider,
-    private val service: FolderFetchingService,
     private val redisTemplate: StringRedisTemplate,
 ) {
 
     @Transactional
-    fun processFolder(basePath: String){
+    fun processFolder(basePath: String) {
 
         val folders = folderRepository.getFolders(basePath)
-        if(folders.isEmpty()) {
+        if (folders.isEmpty()) {
             println("Empty base folder")
             return
         }
 
         var foldersChanged = false
         var filesChanged = false
-        for(folder in folders) {
-            var mediaFolder = service.getMediaFolder(folder)
+        val mediaFoldersByName = folderEntityRepo.findByNameIn(folders).associateBy { it.name }
+
+        for (folder in folders) {
+            var mediaFolder = mediaFoldersByName[folder]
             createThumbnailFolder(folder)
             var addedCount = 0
 
@@ -48,40 +47,38 @@ class FolderProcessingService(
 
                 val files = folderRepository.getMedia("$basePath/$folder")
 
-                for(file in files){
-                    file.folder = savedFolder
-                    try {
-                        fileEntityRepo.save(file)
-                        filesChanged = true
-                    } catch (e: DataIntegrityViolationException){
-                        println("Duplicate file in database ${file.filename}. Message: ${e.message}")
-                    }
+                for (file in files) {
+                    savedFolder.addFile(file)
+                    filesChanged = true
                 }
                 redisTemplate.opsForValue().increment("cache:version:files:folder:${mediaFolder.id}")
             } else {
-                val databaseFileNames = mediaFolder.files.map { it.filename }.toSet()
+                val databaseFileNames = mediaFolder.files.mapTo(mutableSetOf()) { it.filename }
 
                 val filenames = folderRepository.getImageNames("$basePath/$folder")
 
-                for(filename in filenames){
-                    if(databaseFileNames.contains(filename)) continue
+                for (filename in filenames) {
+                    if (databaseFileNames.contains(filename)) continue
 
-                    val imageFile = folderRepository.getMediaInfo("$basePath/$folder/$filename") ?: continue
-                    imageFile.folder = mediaFolder
-                    try {
-                        fileEntityRepo.save(imageFile)
-                        filesChanged = true
-                        addedCount++
-                    } catch (e: DataIntegrityViolationException){
-                        println("Duplicate file in database $filename. Message: ${e.message}")
-                    }
+                    val mediaFile = folderRepository.getMediaInfo("$basePath/$folder/$filename") ?: continue
+                    mediaFolder.addFile(mediaFile)
+                    filesChanged = true
+                    addedCount++
                 }
                 // If file count changed
                 if (databaseFileNames.size != filenames.size) foldersChanged = true
-                if (addedCount > 0) redisTemplate.opsForValue().increment("cache:version:files:folder:${mediaFolder.id}")
+                if (addedCount > 0) redisTemplate.opsForValue()
+                    .increment("cache:version:files:folder:${mediaFolder.id}")
             }
-            println("Processed $folder...")
-            if (addedCount > 0) println("Added $addedCount ${if (addedCount == 1) "file" else "files"}, total: ${mediaFolder.files.size + addedCount}")
+            val countsByType = mediaFolder.files
+                .groupingBy { Hibernate.getClass(it) }
+                .eachCount()
+            val formattedCounts = countsByType.entries.joinToString(", ") { (clazz, count) ->
+                "${clazz.simpleName}: $count"
+            }
+            println("Processed $folder. $formattedCounts")
+
+            if (addedCount > 0) println("Added $addedCount ${if (addedCount == 1) "file" else "files"}, total: ${mediaFolder.files.size}")
         }
         if (foldersChanged) redisTemplate.opsForValue().increment("cache:version:folders")
         if (filesChanged) redisTemplate.opsForValue().increment("cache:version:files")
