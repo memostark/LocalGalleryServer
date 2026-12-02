@@ -51,7 +51,6 @@ class FoldersControllerTest(
     // For the bean in the application class, don't want to run it in these tests
     @MockkBean(relaxed = true)
     private lateinit var commandLineRunner: CommandLineRunner
-    @MockkBean lateinit var service: FolderFetchingService
 
     @MockkBean private lateinit var mediaFolderRepository: MediaFolderRepository
     @MockkBean private lateinit var mediaFileRepository: MediaFileRepository
@@ -72,7 +71,7 @@ class FoldersControllerTest(
     @Test
     fun `Folders endpoint returns paged response model`(){
         val filename = "image.jpg"
-        val content = List(21) { MediaFolder("name$it", listOf(MediaFile(filename)), id = 100L + it) }
+        val content = List(21) { MediaFolder("name$it", mutableListOf(MediaFile(filename)), id = 100L + it) }
         val subList = content.subList(0, 20)
         val pageable = PageRequest.of(0, 20)
         every { mediaFolderRepository.findAll(pageable) } returns PageImpl(subList, pageable, content.size.toLong())
@@ -96,7 +95,7 @@ class FoldersControllerTest(
     fun `Sub folder returns list of image files`(){
         val subFolder = "subFolder"
 
-        every { mediaFolderRepository.findByName(subFolder) } returns MediaFolder(subFolder, listOf(MediaFile("image1", 100, 100)))
+        every { mediaFolderRepository.findByName(subFolder) } returns MediaFolder(subFolder, mutableListOf(MediaFile("image1", 100, 100)))
 
         mockMvc.perform(get("/folders/$subFolder")).andDo(print()).andExpect(status().isOk)
                 .andExpect(jsonPath("$", hasSize<Array<Any>>(1)))
