@@ -7,7 +7,6 @@ import com.guillermonegrete.gallery.data.files.FileMapper
 import com.guillermonegrete.gallery.data.files.dto.ImageFileDTO
 import com.guillermonegrete.gallery.repository.MediaFileRepository
 import com.guillermonegrete.gallery.repository.MediaFolderRepository
-import com.guillermonegrete.gallery.services.FolderFetchingService
 import com.guillermonegrete.gallery.tags.TagsControllerTest.Companion.DEFAULT_PAGEABLE
 import com.guillermonegrete.gallery.tags.TagsRepository
 import com.ninjasquad.springmockk.MockkBean
@@ -26,7 +25,6 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
-import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.http.MediaType
 import org.springframework.test.context.TestPropertySource
 import org.springframework.test.web.servlet.MockMvc
@@ -53,7 +51,6 @@ class FoldersControllerTest(
     // For the bean in the application class, don't want to run it in these tests
     @MockkBean(relaxed = true)
     private lateinit var commandLineRunner: CommandLineRunner
-    @MockkBean lateinit var service: FolderFetchingService
 
     @MockkBean private lateinit var mediaFolderRepository: MediaFolderRepository
     @MockkBean private lateinit var mediaFileRepository: MediaFileRepository
@@ -74,7 +71,7 @@ class FoldersControllerTest(
     @Test
     fun `Folders endpoint returns paged response model`(){
         val filename = "image.jpg"
-        val content = List(21) { MediaFolder("name$it", listOf(MediaFile(filename)), id = 100L + it) }
+        val content = List(21) { MediaFolder("name$it", mutableListOf(MediaFile(filename)), id = 100L + it) }
         val subList = content.subList(0, 20)
         val pageable = PageRequest.of(0, 20)
         every { mediaFolderRepository.findAll(pageable) } returns PageImpl(subList, pageable, content.size.toLong())
@@ -98,7 +95,7 @@ class FoldersControllerTest(
     fun `Sub folder returns list of image files`(){
         val subFolder = "subFolder"
 
-        every { mediaFolderRepository.findByName(subFolder) } returns MediaFolder(subFolder, listOf(MediaFile("image1", 100, 100)))
+        every { mediaFolderRepository.findByName(subFolder) } returns MediaFolder(subFolder, mutableListOf(MediaFile("image1", 100, 100)))
 
         mockMvc.perform(get("/folders/$subFolder")).andDo(print()).andExpect(status().isOk)
                 .andExpect(jsonPath("$", hasSize<Array<Any>>(1)))

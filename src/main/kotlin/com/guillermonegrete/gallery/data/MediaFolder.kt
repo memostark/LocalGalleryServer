@@ -18,7 +18,7 @@ data class MediaFolder(
     @Column(unique = true)
     val name: String = "",
     @OneToMany(targetEntity=MediaFile::class, mappedBy = "folder", cascade = [CascadeType.ALL], fetch = FetchType.LAZY)
-    var files: List<MediaFile> = emptyList(),
+    val files: MutableList<MediaFile> = mutableListOf(),
     @OneToOne
     @JoinColumn(name = "cover_file_id")
     var coverFile: MediaFile? = null,
@@ -43,5 +43,10 @@ data class MediaFolder(
         val tag = tags.firstOrNull { it.id == tagId } ?: return
         tags.remove(tag)
         tag.folders.remove(this)
+    }
+
+    fun addFile(file: MediaFile) {
+        files.add(file)
+        file.folder = this
     }
 }
