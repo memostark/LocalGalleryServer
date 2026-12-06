@@ -3,18 +3,14 @@ package com.guillermonegrete.gallery.tags
 import com.guillermonegrete.gallery.config.NetworkConfig
 import com.guillermonegrete.gallery.data.Folder
 import com.guillermonegrete.gallery.data.SimplePage
-import com.guillermonegrete.gallery.data.files.FileMapper
 import com.guillermonegrete.gallery.data.files.PagedFileResponse
 import com.guillermonegrete.gallery.data.files.dto.FileDTO
 import com.guillermonegrete.gallery.data.files.toDto
+import com.guillermonegrete.gallery.data.files.toSingleDto
 import com.guillermonegrete.gallery.data.toDto
 import com.guillermonegrete.gallery.repository.MediaFileRepository
 import com.guillermonegrete.gallery.repository.MediaFolderRepository
-import com.guillermonegrete.gallery.tags.data.TagDto
-import com.guillermonegrete.gallery.tags.data.TagEntity
-import com.guillermonegrete.gallery.tags.data.TagFile
-import com.guillermonegrete.gallery.tags.data.TagFolder
-import com.guillermonegrete.gallery.tags.data.TagRequest
+import com.guillermonegrete.gallery.tags.data.*
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.DataIntegrityViolationException
@@ -35,7 +31,6 @@ class TagsController(
     private val folderTagsRepo: FolderTagsRepository,
     private val filesRepo: MediaFileRepository,
     private val folderRepo: MediaFolderRepository,
-    private val fileMapper: FileMapper,
     private val redisTemplate: StringRedisTemplate,
 ) {
 
@@ -55,7 +50,7 @@ class TagsController(
         if(!tagRepo.existsById(id)) throw Exception("Tag with id $id not found")
 
         val filesPage = filesRepo.findFilesByTagsId(id, pageable)
-        val finalFiles = filesPage.content.map { fileMapper.toSingleDto(it, ipAddress) }
+        val finalFiles = filesPage.content.map { it.toSingleDto(ipAddress) }
 
         val page  = SimplePage(finalFiles, filesPage.totalPages, filesPage.totalElements.toInt())
         return ResponseEntity(PagedFileResponse(page), HttpStatus.OK)
@@ -70,7 +65,7 @@ class TagsController(
 
         val filesPage = if (ids.size == 1) filesRepo.findFilesByTagsId(ids.first(), pageable) else filesRepo.findFilesByFileTagsIds(ids, pageable)
 
-        val finalFiles = filesPage.content.map { fileMapper.toSingleDto(it, ipAddress) }
+        val finalFiles = filesPage.content.map { it.toSingleDto(ipAddress) }
 
         val page  = SimplePage(finalFiles, filesPage.totalPages, filesPage.totalElements.toInt())
         return ResponseEntity(PagedFileResponse(page), HttpStatus.OK)
@@ -95,7 +90,7 @@ class TagsController(
                 else return ResponseEntity(PagedFileResponse(SimplePage()), HttpStatus.OK)
         }
 
-        val finalFiles = filesPage.content.map { fileMapper.toSingleDto(it, ipAddress) }
+        val finalFiles = filesPage.content.map { it.toSingleDto(ipAddress) }
 
         val page  = SimplePage(finalFiles, filesPage.totalPages, filesPage.totalElements.toInt())
         return ResponseEntity.status(HttpStatus.OK)
@@ -158,7 +153,7 @@ class TagsController(
 
         val updatedFiles = filesRepo.saveAll(files)
         if (files.isNotEmpty()) invalidateTagCache(id)
-        val fileDTOs = updatedFiles.map { fileMapper.toDtoWithHost(it, ipAddress) }
+        val fileDTOs = updatedFiles.map { it.toDto(ipAddress) }
         return ResponseEntity(fileDTOs, HttpStatus.OK)
     }
 

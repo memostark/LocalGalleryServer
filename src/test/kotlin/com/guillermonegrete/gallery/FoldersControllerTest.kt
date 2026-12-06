@@ -3,8 +3,8 @@ package com.guillermonegrete.gallery
 import com.guillermonegrete.gallery.config.MockRedisTestConfig
 import com.guillermonegrete.gallery.config.NetworkConfig
 import com.guillermonegrete.gallery.data.*
-import com.guillermonegrete.gallery.data.files.FileMapper
 import com.guillermonegrete.gallery.data.files.dto.ImageFileDTO
+import com.guillermonegrete.gallery.data.files.toDto
 import com.guillermonegrete.gallery.repository.MediaFileRepository
 import com.guillermonegrete.gallery.repository.MediaFolderRepository
 import com.guillermonegrete.gallery.tags.TagsControllerTest.Companion.DEFAULT_PAGEABLE
@@ -19,9 +19,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.CommandLineRunner
-import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
@@ -44,7 +42,6 @@ import tools.jackson.module.kotlin.readValue
 ])
 class FoldersControllerTest(
     @param:Autowired val mockMvc: MockMvc,
-    @param:Autowired val mapper: FileMapper,
     @param:Autowired val objectMapper: JsonMapper,
 ) {
 
@@ -117,7 +114,7 @@ class FoldersControllerTest(
 
         every { mediaFileRepository.findAllByFolder(mediaFolder, pageable) } returns PageImpl(subList, pageable, content.size.toLong())
 
-        val expected = SimplePage(subList.map { mapper.toDtoWithHost(it, ipAddress) }, 2, content.size)
+        val expected = SimplePage(subList.map { it.toDto(ipAddress) }, 2, content.size)
         // First check the items then total pages and total items
         val result = mockMvc.perform(get("/folders/$subFolder").param("size", "20").param("page", "0")).andDo(print())
             .andExpect(status().isOk)
@@ -142,11 +139,5 @@ class FoldersControllerTest(
         val resultResponse = objectMapper.readValue(result.response.contentAsString, PagedFolderResponse::class.java)
         val expected = PagedFolderResponse(path, SimplePage(listOf(folder.toDto(ipAddress)), 1, 1))
         assertThat(resultResponse).isEqualTo(expected)
-    }
-
-    @TestConfiguration
-    internal class InnerConfig{
-        @Bean
-        fun fileMapper() = FileMapper()
     }
 }
