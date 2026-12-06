@@ -17,6 +17,7 @@ import jakarta.persistence.ManyToMany
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
+import org.hibernate.annotations.UpdateTimestamp
 import java.time.Instant
 
 
@@ -34,9 +35,10 @@ open class MediaFile(
     @Column(nullable = false)
     open val height: Int = 0,
     @Column(name = "creation_date", nullable = false)
-    open val creationDate: Instant = Instant.now(),
+    open var creationDate: Instant = Instant.now(),
+    @UpdateTimestamp
     @Column(name = "last_modified", nullable = false)
-    open val lastModified: Instant = Instant.now(),
+    open var lastModified: Instant = Instant.now(),
     @ManyToMany(targetEntity = TagFile::class, mappedBy = "files")
     open val tags: MutableSet<TagFile> = mutableSetOf(),
     @ManyToOne(fetch = FetchType.EAGER)

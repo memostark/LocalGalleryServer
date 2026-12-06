@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.annotation.JsonUnwrapped
 import com.guillermonegrete.gallery.data.Folder
 import com.guillermonegrete.gallery.tags.data.BaseTag
+import jakarta.validation.constraints.PastOrPresent
 import java.time.Instant
 
 sealed class FileDTO(
@@ -51,4 +52,13 @@ data class SingleVideoFile(
 enum class FileType{
     Image,
     Video
+}
+
+data class UpdateMediaFileRequest(
+    @field:PastOrPresent(message = "Creation date cannot be in the future")
+    val creationDate: Instant? = null,
+) {
+    fun hasUpdates(): Boolean {
+        return creationDate != null
+    }
 }

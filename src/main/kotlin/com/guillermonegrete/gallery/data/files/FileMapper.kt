@@ -24,19 +24,21 @@ class FileMapper {
         }
     }
 
-    fun toSingleDto(e: MediaFile, host: String): FileDTO {
-        val encodedFolder = UriUtils.encodeQueryParam(e.folder.name, StandardCharsets.UTF_8)
-        val encodedFilename = UriUtils.encodeQueryParam(e.filename, StandardCharsets.UTF_8)
-        val url = "http://$host/images/$encodedFolder/$encodedFilename"
-        val folder = e.folder.toDto(host)
-        val base = BaseFile(url, e.filename, e.width, e.height, e.creationDate, e.lastModified, e.tags.toBaseDto(), e.id)
-        return when(e){
-            is VideoEntity -> SingleVideoFile(folder, VideoFileDTO(e.duration, base))
-            is ImageEntity -> SingleImageFile(folder, ImageFileDTO(base))
-            else -> SingleImageFile(folder, ImageFileDTO(base))
-        }
-    }
+    fun toSingleDto(e: MediaFile, host: String) = e.toSingleDto(host)
 
+}
+
+fun MediaFile.toSingleDto(host: String): FileDTO {
+    val encodedFolder = UriUtils.encodeQueryParam(folder.name, StandardCharsets.UTF_8)
+    val encodedFilename = UriUtils.encodeQueryParam(filename, StandardCharsets.UTF_8)
+    val url = "http://$host/images/$encodedFolder/$encodedFilename"
+    val folder = folder.toDto(host)
+    val base = BaseFile(url, filename, width, height, creationDate, lastModified, tags.toBaseDto(), id)
+    return when(this){
+        is VideoEntity -> SingleVideoFile(folder, VideoFileDTO(duration, base))
+        is ImageEntity -> SingleImageFile(folder, ImageFileDTO(base))
+        else -> SingleImageFile(folder, ImageFileDTO(base))
+    }
 }
 
 /**
