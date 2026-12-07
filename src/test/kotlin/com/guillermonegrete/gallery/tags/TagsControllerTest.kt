@@ -1,13 +1,14 @@
 package com.guillermonegrete.gallery.tags
 
+import com.guillermonegrete.gallery.FoldersController
 import com.guillermonegrete.gallery.config.MockRedisTestConfig
 import com.guillermonegrete.gallery.config.NetworkConfig
 import com.guillermonegrete.gallery.data.MediaFile
 import com.guillermonegrete.gallery.data.MediaFolder
 import com.guillermonegrete.gallery.data.SimplePage
-import com.guillermonegrete.gallery.data.files.FileMapper
 import com.guillermonegrete.gallery.data.files.ImageEntity
 import com.guillermonegrete.gallery.data.files.dto.ImageFileDTO
+import com.guillermonegrete.gallery.data.files.toDto
 import com.guillermonegrete.gallery.repository.MediaFileRepository
 import com.guillermonegrete.gallery.repository.MediaFolderRepository
 import com.guillermonegrete.gallery.tags.data.*
@@ -20,9 +21,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.CommandLineRunner
-import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
@@ -39,11 +38,10 @@ import tools.jackson.module.kotlin.readValue
 import java.time.Instant
 import java.util.*
 
-@WebMvcTest
+@WebMvcTest(controllers = [TagsController::class])
 @Import(MockRedisTestConfig::class)
 class TagsControllerTest(
     @param:Autowired val mockMvc: MockMvc,
-    @param:Autowired val mapper: FileMapper,
     @param:Autowired val objectMapper: JsonMapper,
 ) {
 
@@ -162,7 +160,7 @@ class TagsControllerTest(
 
         // Using string comparison instead of
         val expectedResponse = files.map {
-            mapper.toDtoWithHost(MediaFile(it.filename, creationDate = date, lastModified = date, tags = mutableSetOf(savedTag)), ipAddress)
+            MediaFile(it.filename, creationDate = date, lastModified = date, tags = mutableSetOf(savedTag)).toDto(ipAddress)
         }
 
         val result = mockMvc.perform(post("/tags/{id}/files", tagId)
@@ -190,7 +188,7 @@ class TagsControllerTest(
             .andReturn()
 
         val resultResponse: SimplePage<ImageFileDTO> = objectMapper.readValue(result.response.contentAsString)
-        val expected = SimplePage(listOf(mapper.toDtoWithHost(file, ipAddress)), 1, 1)
+        val expected = SimplePage(listOf(file.toDto(ipAddress)), 1, 1)
         assertThat(resultResponse).isEqualTo(expected)
     }
 
@@ -228,7 +226,7 @@ class TagsControllerTest(
             .andReturn()
 
         val resultResponse: SimplePage<ImageFileDTO> = objectMapper.readValue(result.response.contentAsString)
-        val expected = SimplePage(files.map { mapper.toDtoWithHost(it, ipAddress) }, 1, 1)
+        val expected = SimplePage(files.map { it.toDto(ipAddress) }, 1, 1)
         assertThat(resultResponse).isEqualTo(expected)
     }
 
@@ -275,12 +273,6 @@ class TagsControllerTest(
         assertThat(actual.id).isEqualTo(expected.id)
         assertThat(actual.name).isEqualTo(expected.name)
         assertThat(actual.creationDate).isEqualTo(expected.creationDate)
-    }
-
-    @TestConfiguration
-    internal class InnerConfig{
-        @Bean
-        fun fileMapper() = FileMapper()
     }
 
     companion object {

@@ -4,10 +4,10 @@ import com.guillermonegrete.gallery.common.ErrorResponse
 import com.guillermonegrete.gallery.config.NetworkConfig
 import com.guillermonegrete.gallery.data.*
 import com.guillermonegrete.gallery.data.files.FileInfo
-import com.guillermonegrete.gallery.data.files.FileMapper
 import com.guillermonegrete.gallery.data.files.PagedFileResponse
 import com.guillermonegrete.gallery.data.files.dto.FileDTO
 import com.guillermonegrete.gallery.data.files.toDto
+import com.guillermonegrete.gallery.data.files.toSingleDto
 import com.guillermonegrete.gallery.repository.MediaFileRepository
 import com.guillermonegrete.gallery.repository.MediaFolderRepository
 import com.guillermonegrete.gallery.tags.TagsRepository
@@ -35,7 +35,6 @@ class FoldersController(
     val mediaFolderRepo: MediaFolderRepository,
     val mediaFilesRepo: MediaFileRepository,
     val tagRepo: TagsRepository,
-    val fileMapper: FileMapper,
     private val redisTemplate: StringRedisTemplate,
 ){
 
@@ -125,9 +124,7 @@ class FoldersController(
             }
         }
 
-        val finalFiles = filesPage.map {
-            fileMapper.toSingleDto(it, ipAddress)
-        }
+        val finalFiles = filesPage.map { it.toSingleDto(ipAddress) }
 
         return generatePagedFileResponse(finalFiles, etag)
     }
