@@ -145,7 +145,7 @@ class FoldersController(
             // Folder files filtered by tags
             val sortedIds = tagIds.sorted()
             val fileTagVersions =
-                sortedIds.map { redisTemplate.opsForValue().get("cache:version:attribute:$it") ?: "1" }
+                sortedIds.map { redisTemplate.opsForValue().get("cache:version:tag:$it") ?: "1" }
 
             "file_tags-" + sortedIds.zip(fileTagVersions).joinToString("_") { "${it.first}-v${it.second}" }
         }

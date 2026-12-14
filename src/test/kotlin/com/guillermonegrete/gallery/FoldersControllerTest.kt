@@ -23,6 +23,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.context.annotation.Import
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
+import org.springframework.data.redis.core.StringRedisTemplate
+import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.test.context.TestPropertySource
 import org.springframework.test.web.servlet.MockMvc
@@ -33,6 +35,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.readValue
+import java.util.Optional
 
 
 @WebMvcTest(controllers = [FoldersController::class])
@@ -43,6 +46,7 @@ import tools.jackson.module.kotlin.readValue
 class FoldersControllerTest(
     @param:Autowired val mockMvc: MockMvc,
     @param:Autowired val objectMapper: JsonMapper,
+    @param:Autowired val redisTemplate: StringRedisTemplate,
 ) {
 
     // For the bean in the application class, don't want to run it in these tests
@@ -139,5 +143,36 @@ class FoldersControllerTest(
         val resultResponse = objectMapper.readValue(result.response.contentAsString, PagedFolderResponse::class.java)
         val expected = PagedFolderResponse(path, SimplePage(listOf(folder.toDto(ipAddress)), 1, 1))
         assertThat(resultResponse).isEqualTo(expected)
+    }
+
+    @Test
+    fun `Given tag cache version changed, when get folder files by tag with old ETag, then files returned`(){
+        val folderId = 7L
+        val tagId = 3L
+        val folder = MediaFolder("my_folder", id = folderId)
+        every { mediaFolderRepository.findById(folderId) } returns Optional.of(folder)
+        every { tagsRepository.existsById(tagId) } returns true
+        val files = listOf(MediaFile("image.jpg", folder = folder))
+        every { mediaFileRepository.findFilesByTagsIdAndFolderId(tagId, folderId, DEFAULT_PAGEABLE) } returns PageImpl(files, DEFAULT_PAGEABLE, 1)
+
+        var tagVersion = "1"
+        val valueOps = redisTemplate.opsForValue()
+        every { valueOps.get("cache:version:tag:$tagId") } answers { tagVersion }
+
+        val etag = mockMvc.perform(get("/folders/{folderId}/files", folderId).param("tagIds", tagId.toString()))
+            .andExpect(status().isOk)
+            .andReturn().response.getHeader(HttpHeaders.ETAG)!!
+
+        // Nothing changed, the client copy is still valid
+        mockMvc.perform(get("/folders/{folderId}/files", folderId).param("tagIds", tagId.toString())
+            .header(HttpHeaders.IF_NONE_MATCH, etag))
+            .andExpect(status().isNotModified)
+
+        // The tag was added to or removed from a file, so the stored ETag must not match anymore
+        tagVersion = "2"
+        mockMvc.perform(get("/folders/{folderId}/files", folderId).param("tagIds", tagId.toString())
+            .header(HttpHeaders.IF_NONE_MATCH, etag))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.items", hasSize<Array<Any>>(1)))
     }
 }
