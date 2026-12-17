@@ -3,6 +3,7 @@ services:
     build: .
     ports:
       - "80:80"
+    restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       MYSQL_HOST: mysql
@@ -25,7 +26,10 @@ services:
         condition: service_started
 
   mysql:
+    ports:
+      - "3306:3306"
     image: mysql:8.4
+    restart: unless-stopped
     environment:
       MYSQL_USER: gallery_user
       MYSQL_PASSWORD: secret
@@ -40,7 +44,10 @@ services:
       retries: 5
 
   redis:
+    ports:
+      - "6379:6379"
     image: redis:7-alpine
+    restart: unless-stopped
 
 volumes:
   mysql-data:
