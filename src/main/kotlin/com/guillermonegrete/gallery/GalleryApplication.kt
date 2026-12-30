@@ -6,12 +6,15 @@ import net.bramp.ffmpeg.FFprobe
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.CommandLineRunner
+import org.springframework.boot.SpringApplication
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
+import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Profile
 import org.springframework.scheduling.annotation.EnableAsync
 import org.springframework.util.StopWatch
+import kotlin.system.exitProcess
 
 @EnableAsync
 @SpringBootApplication
@@ -38,6 +41,7 @@ class GalleryApplication{
     @Bean
     @Profile("benchmark")
     fun benchmarkFoldersProcessor(
+        context: ConfigurableApplicationContext,
         processingService: FolderProcessingService,
         @Value("\${benchmark.engine:ffprobe}") engine: String,
     ): CommandLineRunner {
@@ -47,6 +51,9 @@ class GalleryApplication{
             processingService.processFolder(basePath)
             stopWatch.stop()
             logger.info("Engine [$engine] processed folders in ${stopWatch.totalTimeMillis} ms")
+
+            val exitCode = SpringApplication.exit(context, { 0 })
+            exitProcess(exitCode)
         }
     }
 

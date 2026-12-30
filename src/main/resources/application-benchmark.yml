@@ -1,0 +1,14 @@
+# Use an in-memory H2 database to avoid modifying the dev/prod database
+spring:
+  main:
+    web-application-type: none # We dond't use the http endpoints for the benchmark
+  datasource:
+    url: jdbc:h2:mem:benchmarkdb;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  flyway:
+    enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: create-drop # Force empty schema so every benchmark has a clean run
