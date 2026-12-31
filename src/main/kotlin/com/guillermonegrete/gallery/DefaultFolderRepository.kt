@@ -18,8 +18,6 @@ class DefaultFolderRepository(
     private val clock: Clock = Clock.systemDefaultZone(),
 ): FoldersRepository {
 
-    private val supportedVideo = setOf("mp4", "webm")
-
     override fun getFolders(path: String): List<String> {
         return File(path).listFiles(File::isDirectory)?.map { it.name } ?: emptyList()
     }
@@ -43,28 +41,22 @@ class DefaultFolderRepository(
         return !folder.exists() && folder.mkdir()
     }
 
-    private fun getSuffix(imgFile: File): String?{
-        val pos = imgFile.name.lastIndexOf(".")
-        if (pos == -1) {
-            println("No extension for file: ${imgFile.absolutePath}")
+    private fun getMediaFile(file: File): MediaFile? {
+        val suffix = file.extension.lowercase()
+        if (suffix !in ALLOWED_FORMATS) {
+            println("Not allowed format file for ${file.name}")
             return null
         }
-        return imgFile.name.substring(pos + 1)
-    }
-
-    private fun getMediaFile(file: File): MediaFile? {
-        val suffix = getSuffix(file) ?: return null
 
         // First handle the supported video
-        if(suffix in supportedVideo) {
-            val videoInfo = infoService.getVideoDimensions(file.absolutePath) ?: return null
+        if (suffix in VIDEO_FORMATS) {
+            val videoInfo = infoService.getVideoDimensions(file, suffix) ?: return null
             val creationDate = infoService.getCreationDate(Paths.get(file.absolutePath)) ?: Instant.now()
             return VideoEntity(file.name, videoInfo.width, videoInfo.height, creationDate, duration = videoInfo.duration, lastModified = clock.instant())
         }
 
         // Otherwise assume it's an image
-        val imageInfo = getImageInfo(file)
-        return imageInfo
+        return getImageInfo(file)
     }
 
     /**
@@ -78,5 +70,10 @@ class DefaultFolderRepository(
         val size = infoService.getImageSize(imgFile)
 
         return if(size != null) ImageEntity(imgFile.name, size.width, size.height, creationDate, lastModified = clock.instant()) else null
+    }
+
+    companion object {
+        private val ALLOWED_FORMATS = setOf("jpg", "jpeg", "png", "webp", "heif", "heic", "mp4", "webm")
+        private val VIDEO_FORMATS = setOf("mp4", "webm")
     }
 }

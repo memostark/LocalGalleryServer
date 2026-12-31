@@ -38,7 +38,8 @@ dependencies {
 	runtimeOnly("com.h2database:h2")
 
 	implementation("net.bramp.ffmpeg:ffmpeg:0.8.0")
-    implementation("com.github.usefulness:webp-imageio:0.10.2")
+	implementation("com.drewnoakes:metadata-extractor:2.22.0")
+    implementation("com.github.usefulness:webp-imageio:0.10.2") // Used for generating the WebP thumbnails
 
 	// Database migration helper
 	implementation("org.springframework.boot:spring-boot-starter-flyway")

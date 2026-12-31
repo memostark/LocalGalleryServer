@@ -1,6 +1,7 @@
 package db.migration
 
 import com.guillermonegrete.gallery.services.GetFileInfoService
+import net.bramp.ffmpeg.FFprobe
 import org.flywaydb.core.api.migration.BaseJavaMigration
 import org.flywaydb.core.api.migration.Context
 import org.springframework.jdbc.core.DataClassRowMapper
@@ -18,7 +19,7 @@ class V3__file_timestamps: BaseJavaMigration() {
 
     private lateinit var basePath: String
 
-    private val imageInfoService = GetFileInfoService()
+    private val imageInfoService = GetFileInfoService(FFprobe())
 
     override fun migrate(context: Context) {
         println("On migration to v3")
